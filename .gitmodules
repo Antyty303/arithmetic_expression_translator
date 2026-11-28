@@ -1,0 +1,6 @@
+[submodule "3rdparty/gtest"]
+	path = 3rdparty/gtest
+	url = https://github.com/google/googletest
+[submodule "3rdparty/my_libcpp"]
+	path = 3rdparty/my_libcpp
+	url = https://github.com/Antyty303/my_libcpp.git
