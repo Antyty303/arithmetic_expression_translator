@@ -81,7 +81,7 @@ namespace {
         EXPECT_EQ(rop->concrete_arity(), arity);
         EXPECT_EQ(rop->position(), pos);
         ASSERT_NE(rop->profile(), nullptr);
-        EXPECT_TRUE(rop->profile()->priority, priority);
+        EXPECT_EQ(rop->profile()->priority, priority);
     }
 }//namespace
 
