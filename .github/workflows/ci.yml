@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push: 
+    branches: [ dev, main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  checking-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.set.outputs.tests }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Check which components changed
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            build:
+              - 'CMakeLists.txt'
+              - 'src/CMakeLists.txt'
+              - 'tests/CMakeLists.txt'
+              - '.github/workflows/ci.yml'
+              - '3rdparty/**'
+            common:
+              - 'include/token.h'
+              - 'include/errors.h'
+              - 'include/operator_registry.h'
+            test_lexer:
+              - 'include/lexer.h'
+              - 'src/lexer.cpp'
+              - 'tests/test_lexer.cpp'
+            test_parser:
+              - 'include/parser.h'
+              - 'src/parser.cpp'
+              - 'tests/test_parser.cpp'
+            test_converter:
+              - 'include/postfix_converter.h'
+              - 'src/postfix_converter.cpp'
+              - 'tests/test_converter.cpp'
+            test_evaluator:
+              - 'include/evaluator.h'
+              - 'src/evaluator.cpp'
+              - 'tests/test_evaluator.cpp'
+            test_integration:
+              - 'include/**'
+              - 'src/**'
+              - 'tests/test_integration.cpp'
+
+      - name: Build test matrix
+        id: set
+        run: |
+          if [ "${{ steps.filter.outputs.build }}" = "true" ] || [ "${{ steps.filter.outputs.common }}" = "true" ]; then
+            echo 'tests=["test_lexer","test_parser","test_converter","test_evaluator","test_integration"]' >> $GITHUB_OUTPUT
+          else
+            echo 'tests=${{ steps.filter.outputs.changes }}' >> $GITHUB_OUTPUT
+          fi
+
+  test:
+    needs: checking-changes
+    if: needs.checking-changes.outputs.tests != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+        test: ${{ fromJson(needs.checking-changes.outputs.tests) }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure CMake
+        run: cmake -B build-${{ matrix.build_type }} -S . -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DBUILD_TESTING=ON
+
+      - name: Build ${{ matrix.test }} (${{ matrix.build_type }})
+        run: cmake --build build-${{ matrix.build_type }} --target ${{ matrix.test }} --parallel $(nproc)
+
+      - name: Run ${{ matrix.test }} (${{ matrix.build_type }})
+        run: ./build-${{ matrix.build_type }}/tests/${{ matrix.test }}
+
+  build-app:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure CMake
+        run: cmake -B build-${{ matrix.build_type }} -S . -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DBUILD_TESTING=OFF
+
+      - name: Build translator (${{ matrix.build_type }})
+        run: cmake --build build-${{ matrix.build_type }} --target translator --parallel $(nproc)
