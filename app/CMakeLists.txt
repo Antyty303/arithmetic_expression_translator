@@ -1,0 +1,2 @@
+add_executable(translator main.cpp)
+target_link_libraries(translator PRIVATE translator_core)
