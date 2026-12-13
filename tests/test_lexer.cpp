@@ -344,8 +344,8 @@ INSTANTIATE_TEST_SUITE_P(
         LexerErrorCase{ "LeadingZeroN",        "00123",     0, "leading zero." },
         LexerErrorCase{ "Dollar",              "2 + $ 3",   4, "invalid character." },
         LexerErrorCase{ "LeadingZeroFraction", "00.5",      0, "leading zero." },
-        LexerErrorCase{ "GreaterThanInExpr",   "a > b",     2, "Invalid operator '>'" },
-        LexerErrorCase{ "LessThanBeforeDigit", "2 < 3",     2, "Invalid operator '<'" }
+        LexerErrorCase{ "GreaterThanInExpr",   "a > b",     2, "invalid operator '>'" },
+        LexerErrorCase{ "LessThanBeforeDigit", "2 < 3",     2, "invalid operator '<'" }
     ),
     [](const ::testing::TestParamInfo<LexerErrorCase>& info) {
         return info.param.name;
