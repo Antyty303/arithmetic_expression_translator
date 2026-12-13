@@ -6,7 +6,7 @@
 
 ## Алфавит входа
 
-Σ = { `0`, `1`, …, `9`, `.`, `+`, `-`, `\*`, `/`, `(`, `)`, `␣` },
+Σ = { `0`, `1`, …, `9`, `.`, `a`, …, `z`, `A`, …, `Z`, `,`, `+`, `-`, `*`, `/`, `~`, `&`, `^`, `|`, `<`, `>`, `(`, `)`, `␣` },
 где `␣` — любой пробельный символ (space, tab, newline).
 
 ## Алфавит выхода
@@ -31,20 +31,36 @@ Q = { `Start`, `IntZero`, `IntNonZero`, `IntPart`, `AfterDot`, `FracPart` }
 |---|---|---|---|---|
 | 1 | `Start` | `0` | накапливаем | `IntZero` |
 | 2 | `Start` | `1..9` | накапливаем | `IntPart` |
-| 3 | `Start` | `+ - \* / ( )` | возвращаем токен `Op` | `Start` |
-| 4 | `Start` | `␣` | — | `Start` |
-| 5 | `Start` | `.` | **LexError** «missing integer part» (позиция = `.`) | — |
-| 6 | `Start` | прочее / EOF | **LexError** «invalid character» (позиция = символ) | — |
-| 7 | `IntZero` | `0..9` | **LexError** «leading zero» (позиция = начало токена) | — |
-| 8 | `IntZero` | `.` | накапливаем | `Dot` |
-| 9 | `IntZero` | прочее / EOF | возвращаем токен `Number`, реобработка | `Start` |
-| 10 | `IntPart` | `0..9` | накапливаем | `IntPart` |
-| 11 | `IntPart` | `.` | накапливаем | `Dot` |
-| 12 | `IntPart` | прочее / EOF | возвращаем токен `Number`, реобработка | `Start` |
-| 13 | `Dot` | `0..9` | накапливаем | `FracPart` |
-| 14 | `Dot` | прочее / EOF | **LexError** «missing fractional part» (позиция = `.`) | — |
-| 15 | `FracPart` | `0..9` | накапливаем | `FracPart` |
-| 16 | `FracPart` | прочее / EOF | возвращаем токен `Number`, реобработка | `Start` |
+| 3 | `Start` | `a..Z` | накапливаем | `WordPart` |
+| 4 | `Start` | `,` | возвращаем токен `Comma` | `Start` |
+| 5 | `Start` | `+ - / ~ & ^ |` | возвращаем токен `Operator` | `Start` |
+| 6 | `Start` | `(` | возвращаем токен `LParen` | `Start` |
+| 7 | `Start` | `)` | возвращаем токен `RParen` | `Start` |
+| 8 | `Start` | `<` | накапливаем | `Less` |
+| 9 | `Start` | `>` | накапливаем | `Greater` |
+| 10 | `Start` | `*` | накапливаем | `Star` |
+| 11 | `Start` | `␣` | — | `Start` |
+| 12 | `Start` | `.` | **LexError** «missing integer part» (позиция = `.`) | — |
+| 13 | `Start` | прочее / EOF | **LexError** «invalid character» (позиция = символ) | — |
+| 14 | `Less` | `<` | возвращаем токен `Operator` | `Start` |
+| 15 | `Less` | прочее / EOF | **LexError** «Invalid operator '<' (expected '<<').» (позиция = символ '<') | — |
+| 16 | `Greater` | `>` | возвращаем токен `Operator` | `Start` |
+| 17 | `Greater` | прочее / EOF | **LexError** «Invalid operator '>' (expected '>>').» (позиция = символ '>') | — |
+| 18 | `Star` | `*` | возвращаем токен `Operator` | `Start` |
+| 19 | `Star` | прочее / EOF | возвращаем токен `Operator`, реобработка | `Start` |
+| 20 | `WordPart` | `0..9 a..Z` | накапливаем | `WordPart` |
+| 21 | `WordPart` | `(` | возвращаем токены `Operator` и `LParen` | `Start` |
+| 22 | `WordPart` | прочее / EOF | возвращаем токен `Constant`, реобработка | `Start` |
+| 23 | `IntZero` | `0..9` | **LexError** «leading zero» (позиция = начало токена) | — |
+| 24 | `IntZero` | `.` | накапливаем | `Dot` |
+| 25 | `IntZero` | прочее / EOF | возвращаем токен `Number`, реобработка | `Start` |
+| 26 | `IntPart` | `0..9` | накапливаем | `IntPart` |
+| 27 | `IntPart` | `.` | накапливаем | `Dot` |
+| 28 | `IntPart` | прочее / EOF | возвращаем токен `Number`, реобработка | `Start` |
+| 29 | `Dot` | `0..9` | накапливаем | `FracPart` |
+| 30 | `Dot` | прочее / EOF | **LexError** «missing fractional part» (позиция = `.`) | — |
+| 31 | `FracPart` | `0..9` | накапливаем | `FracPart` |
+| 32 | `FracPart` | прочее / EOF | возвращаем токен `Number`, реобработка | `Start` |
 
 *реобработка — на следующей итерации внешний цикл не сдвигает индекс, `Start` обрабатывает этот же символ как новый токен.
 
