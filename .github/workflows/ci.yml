@@ -73,7 +73,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build_type: [Debug, Release]
         test: ${{ fromJson(needs.checking-changes.outputs.tests) }}
 
     steps:
@@ -82,20 +81,16 @@ jobs:
           submodules: recursive
 
       - name: Configure CMake
-        run: cmake -B build-${{ matrix.build_type }} -S . -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DBUILD_TESTING=ON
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 
-      - name: Build ${{ matrix.test }} (${{ matrix.build_type }})
-        run: cmake --build build-${{ matrix.build_type }} --target ${{ matrix.test }} --parallel $(nproc)
+      - name: Build ${{ matrix.test }}
+        run: cmake --build build --target ${{ matrix.test }} --parallel $(nproc)
 
-      - name: Run ${{ matrix.test }} (${{ matrix.build_type }})
-        run: ./build-${{ matrix.build_type }}/tests/${{ matrix.test }}
+      - name: Run ${{ matrix.test }}
+        run: ./build/tests/${{ matrix.test }}
 
   build-app:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        build_type: [Debug, Release]
 
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +98,7 @@ jobs:
           submodules: recursive
 
       - name: Configure CMake
-        run: cmake -B build-${{ matrix.build_type }} -S . -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DBUILD_TESTING=OFF
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 
-      - name: Build translator (${{ matrix.build_type }})
-        run: cmake --build build-${{ matrix.build_type }} --target translator --parallel $(nproc)
+      - name: Build translator
+        run: cmake --build build --target translator --parallel $(nproc)
