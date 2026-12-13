@@ -24,9 +24,16 @@ namespace {
     const RParenToken* as_rparen(const Token* t) {
         return dynamic_cast<const RParenToken*>(t);
     }
+    const CommaToken* as_comma(const Token* t) {
+        return dynamic_cast<const CommaToken*>(t);
+    }
     const ResolvedOperatorToken* as_resolved(const Token* t) {
         return dynamic_cast<const ResolvedOperatorToken*>(t);
     }
+    const ResolvedConstantToken* as_constant(const Token* t) {
+        return dynamic_cast<const ResolvedConstantToken*>(t);
+    }
+
 
     void expect_number(const Token* t, std::size_t pos, double value) {
         const auto* n = as_number(t);
@@ -55,6 +62,19 @@ namespace {
         const auto* rp = as_rparen(t);
         ASSERT_NE(rp, nullptr) << "expected RParenToken at pos " << pos;
         EXPECT_EQ(rp->position(), pos);
+    }
+
+    void expect_comma(const Token* t, std::size_t pos) {
+        const auto* c = as_comma(t);
+        ASSERT_NE(c, nullptr) << "expected CommaToken at pos " << pos;
+        EXPECT_EQ(c->position(), pos);
+    }
+
+    void expect_constant(const Token* t, std::size_t pos, const std::string& name) {
+        const auto* c = as_constant(t);
+        ASSERT_NE(c, nullptr) << "expected ResolvedConstantToken at pos " << pos;
+        EXPECT_EQ(c->position(), pos);
+        EXPECT_EQ(c->name(), name);
     }
 
     my::vector<std::unique_ptr<Token>> parse_string(std::string_view s) {
@@ -181,6 +201,52 @@ TEST(Parser, DoesNotModifyInput) {
     EXPECT_NE(as_resolved(resolved[1].get()), nullptr);
 }
 
+TEST(Parser, SimpleConstant) {
+    auto r = parse_string("pi");
+    ASSERT_EQ(r.size(), 1u);
+    expect_constant(r[0].get(), 0, "pi");
+}
+
+TEST(Parser, ExpressionWithMultipleConstants) {
+    auto r = parse_string("pi+e");
+    ASSERT_EQ(r.size(), 3u);
+    expect_constant(r[0].get(), 0, "pi");
+    expect_resolved_op(r[1].get(), "+", 2, 2);
+    expect_constant(r[2].get(), 3, "e");
+}
+
+TEST(Parser, UnaryFunction) {
+    auto r = parse_string("sin(0)");
+    ASSERT_EQ(r.size(), 4u);
+    expect_resolved_op(r[0].get(), "sin", 1, 0);
+    expect_lparen(r[1].get(), 3);
+    expect_number(r[2].get(), 4, 0.0);
+    expect_rparen(r[3].get(), 5);
+}
+
+TEST(Parser, n_naryFunction) {
+    auto r = parse_string("max(1, 2, 3, 4, 5, 6, 7, 8)");
+    ASSERT_EQ(r.size(), 18u);
+    expect_resolved_op(r[0].get(), "max", 8, 0);
+    expect_lparen(r[1].get(), 3);
+    expect_number(r[2].get(), 4, 1.0);
+    expect_comma(r[3].get(), 5);
+    expect_number(r[4].get(), 7, 2.0);
+    expect_rparen(r[17].get(), 26);
+}
+
+TEST(Parser, NestedFunctions) {
+    auto r = parse_string("sin(cos(0))");
+    ASSERT_EQ(r.size(), 7u);
+    expect_resolved_op(r[0].get(), "sin", 1, 0);
+    expect_lparen(r[1].get(), 3);
+    expect_resolved_op(r[2].get(), "cos", 1, 4);
+    expect_lparen(r[3].get(), 7);
+    expect_number(r[4].get(), 8, 0.0);
+    expect_rparen(r[5].get(), 9);
+    expect_rparen(r[6].get(), 10);
+}
+
 namespace {
     struct ParseErrorCase {
         std::string name;
@@ -251,7 +317,22 @@ namespace {
             // === Parenthesis ===
             ParseErrorCase{ "UnclosedParen",      "(2+3",     0, "missing closing parenthesis." },
             ParseErrorCase{ "TwoUnclosedParens",  "((2+3",    0, "missing closing parenthesis." },
-            ParseErrorCase{ "ParenAfterOperator", "2*(",      2, "missing closing parenthesis." }
+            ParseErrorCase{ "ParenAfterOperator", "2*(",      2, "missing closing parenthesis." },
+
+            // === Constants errors ===
+            ParseErrorCase{ "UnknownConstant",    "abc",      0, "unknown constant 'abc'." },
+            ParseErrorCase{ "UnknownConstInExpr", "1+xyz",    2, "unknown constant 'xyz'." },
+
+            // === Function errors ===
+            ParseErrorCase{ "FunctionEmptyArgs",    "sin()",  4, "empty expression inside parentheses." },
+
+            // === Comma errors ===
+            ParseErrorCase{ "CommaOutsideFunction",  "1, 2",      1, "unexpected comma." },
+            ParseErrorCase{ "CommaAtStart",          ",1",        0, "missing operand." },
+            ParseErrorCase{ "CommaAfterOperator",    "1+,2",      2, "unexpected comma." },
+            ParseErrorCase{ "CommaBeforeRParen",     "f(1,)",     4, "empty expression inside parentheses." },
+            ParseErrorCase{ "DoubleComma",           "f(1,,2)",   4, "missing operand." },
+            ParseErrorCase{ "CommaOutsideParens",    "(1, 2)",    2, "unexpected comma." }
         ),
         [](const ::testing::TestParamInfo<ParseErrorCase>& info) {
             return info.param.name;
@@ -307,12 +388,12 @@ namespace {
             PriorityCase{
                 "SingleUnaryMinus",
                 "-2",
-                {{"-", 1, 3}}
+                {{"-", 1, 4}}
             },
             PriorityCase{
                 "SingleUnaryPlus",
                 "+2",
-                {{"+", 1, 3}}
+                {{"+", 1, 4}}
             },
             PriorityCase{
                 "SingleBinaryAdd",
@@ -344,23 +425,23 @@ namespace {
             PriorityCase{
                 "UnaryThenMul",
                 "-2*3+4/5",
-                {{"-", 1, 3}, {"*", 2, 2}, {"+", 2, 1}, {"/", 2, 2}}
+                {{"-", 1, 4}, {"*", 2, 2}, {"+", 2, 1}, {"/", 2, 2}}
             },
             PriorityCase{
                 "UnaryInParens",
                 "2*(-3)+4",
-                {{"*", 2, 2}, {"-", 1, 3}, {"+", 2, 1}}
+                {{"*", 2, 2}, {"-", 1, 4}, {"+", 2, 1}}
             },
             PriorityCase{
                 "DoubleUnary",
                 "-(-2)+3",
-                {{"-", 1, 3}, {"-", 1, 3}, {"+", 2, 1}}
+                {{"-", 1, 4}, {"-", 1, 4}, {"+", 2, 1}}
             },
             PriorityCase{
                 "UnaryInsideParensThenBinary",
                 "(-4+6-(-2)*3)-1",
-                {{"-", 1, 3}, {"+", 2, 1}, {"-", 2, 1},
-                 {"-", 1, 3}, {"*", 2, 2}, {"-", 2, 1}}
+                {{"-", 1, 4}, {"+", 2, 1}, {"-", 2, 1},
+                 {"-", 1, 4}, {"*", 2, 2}, {"-", 2, 1}}
             },
 
             PriorityCase{
@@ -393,8 +474,19 @@ namespace {
             PriorityCase{
                 "FullMix",
                 "-1.5+2*(-3.5)/4-(-5)",
-                {{"-", 1, 3}, {"+", 2, 1}, {"*", 2, 2},
-                 {"-", 1, 3}, {"/", 2, 2}, {"-", 2, 1}, {"-", 1, 3}}
+                {{"-", 1, 4}, {"+", 2, 1}, {"*", 2, 2},
+                 {"-", 1, 4}, {"/", 2, 2}, {"-", 2, 1}, {"-", 1, 4}}
+            },
+
+            PriorityCase{
+                "FunctionVsBinary",
+                "sin(0)+2",
+                {{"sin", 1, 5}, {"+", 2, 1}}
+            },
+            PriorityCase{
+                "FunctionInsideBinary",
+                "2*sin(0)",
+                {{"*", 2, 2}, {"sin", 1, 5}}
             }
         ),
         [](const ::testing::TestParamInfo<PriorityCase>& info) {
