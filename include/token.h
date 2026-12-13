@@ -34,12 +34,24 @@ namespace translator {
 		double value() const noexcept { return value_; }
 	};
 
-	class ConstantToken final : public NumberToken {
+	class ConstantToken final : public Token {
 	private:
 		std::string name_;
 
 	public:
-		ConstantToken(size_t position, double value, std::string name) 
+		ConstantToken(size_t position, std::string name)
+			: Token(position), name_(std::move(name)) {
+		}
+
+		const std::string& name() const noexcept { return name_; }
+	};
+
+	class ResolvedConstantToken final : public NumberToken {
+	private:
+		std::string name_;
+
+	public:
+		ResolvedConstantToken(size_t position, std::string name, double value)
 			: NumberToken(position, value), name_(std::move(name)) {}
 
 		const std::string& name() const noexcept { return name_; }
