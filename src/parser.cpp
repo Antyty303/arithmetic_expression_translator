@@ -70,16 +70,16 @@ namespace translator{
 
             switch (state) {
             case ParseState::ExprStart:
-                if (num) {
-                    resolved_tokens.push_back(std::make_unique<NumberToken>(*num));
+                if (cnst) {
+                    resolved_tokens.push_back(resolve_cnst(*cnst));
                     if (!paren_stack.empty() && paren_stack.top().is_function) {
                         paren_stack.top().arg_count++;
                     }
                     state = ParseState::Operand;
                     break;
                 }
-                if (cnst) {
-                    resolved_tokens.push_back(resolve_cnst(*cnst));
+                if (num) {
+                    resolved_tokens.push_back(std::make_unique<NumberToken>(*num));
                     if (!paren_stack.empty() && paren_stack.top().is_function) {
                         paren_stack.top().arg_count++;
                     }
@@ -126,11 +126,11 @@ namespace translator{
                 break;
 
             case ParseState::Operand:
-                if (num) {
-                    throw ParseError(num->position(), "operand after operand.");
-                }
                 if (cnst) {
                     throw ParseError(cnst->position(), "operand after operand.");
+                }
+                if (num) {
+                    throw ParseError(num->position(), "operand after operand.");
                 }
                 if (op) {
                     last_operator_pos = op->position();
@@ -174,13 +174,13 @@ namespace translator{
                 break;
 
             case ParseState::Operator:
-                if (num) {
-                    resolved_tokens.push_back(std::make_unique<NumberToken>(*num));
+                if (cnst) {
+                    resolved_tokens.push_back(resolve_cnst(*cnst));
                     state = ParseState::Operand;
                     break;
                 }
-                if (cnst) {
-                    resolved_tokens.push_back(resolve_cnst(*cnst));
+                if (num) {
+                    resolved_tokens.push_back(std::make_unique<NumberToken>(*num));
                     state = ParseState::Operand;
                     break;
                 }
