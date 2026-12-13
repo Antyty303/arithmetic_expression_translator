@@ -26,12 +26,18 @@ namespace translator {
 
         for (const std::unique_ptr<Token>& token : tokens) {
             const NumberToken* num = dynamic_cast<const NumberToken*>(token.get());
+            const ResolvedConstantToken* cnst = dynamic_cast<ResolvedConstantToken*>(token.get());
             const LParenToken* lp = dynamic_cast<const LParenToken*>(token.get());
             const RParenToken* rp = dynamic_cast<const RParenToken*>(token.get());
+            const CommaToken* comma = dynamic_cast<const CommaToken*>(token.get());
             const ResolvedOperatorToken* op = dynamic_cast<const ResolvedOperatorToken*>(token.get());
 
             if (num) {
                 postfix.push_back(std::make_unique<NumberToken>(*num));
+                continue;
+            }
+            if (cnst) {
+                postfix.push_back(std::make_unique<ResolvedConstantToken>(*cnst));
                 continue;
             }
             if (lp) {
@@ -45,6 +51,14 @@ namespace translator {
                     op_stack.pop();
                 }
                 op_stack.pop();
+                continue;
+            }
+            if (comma) {
+                while (!dynamic_cast<const LParenToken*>(op_stack.top())) {
+                    const ResolvedOperatorToken* top = dynamic_cast<const ResolvedOperatorToken*>(op_stack.top());
+                    postfix.push_back(std::make_unique<ResolvedOperatorToken>(*top));
+                    op_stack.pop();
+                }
                 continue;
             }
             if (op) {
