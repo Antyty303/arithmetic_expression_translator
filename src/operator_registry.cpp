@@ -119,6 +119,11 @@ namespace translator {
 					return -args[0];
 				}
 			},
+			{ "~", 1, 1, 4, Associativity::Left,
+				[](const my::vector<double>& args, std::size_t) {
+					return static_cast<double>(~static_cast<long long>(args[0]));
+				}
+			},
 
 			// Степень (приоритет 3)
 			{ "pow", 2, 2, 3, Associativity::Right,
@@ -154,11 +159,6 @@ namespace translator {
 			{ "-", 2, 2, 1, Associativity::Left,
 				[](const my::vector<double>& args, std::size_t) {
 					return args[0] - args[1];
-				}
-			},
-			{ "~", 1, 1, 4, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
-					return static_cast<double>(~static_cast<long long>(args[0]));
 				}
 			},
 
