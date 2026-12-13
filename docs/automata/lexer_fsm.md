@@ -11,15 +11,19 @@
 
 ## Алфавит выхода
 
-Токены: `Number`, `Op(имя)`, `LParen`, `RParen`.
+Токены: `Number`, `Constant`, `Operator`, `LParen`, `RParen`, `Comma`.
 
 ## Состояния
 
-Q = { `Start`, `IntZero`, `IntNonZero`, `IntPart`, `AfterDot`, `FracPart` }
+Q = { `Start`, `Less`, `Greater`, `Star`, `WordPart`, `IntZero`, `IntPart`, `IntPart`, `Dot`, `FracPart` }
 
 | Состояние | Смысл |
 |---|---|
 | `Start` | начало нового токена и начальное состояние|
+| `Less` | прочитан `<`, ожидаем второй `<` |
+| `Greater` | прочитан `>`, ожидаем второй `>` |
+| `Star` | прочитана `*`, ожидаем вторую `*` |
+| `WordPart` | читаем буквенное имя (константу или функцию) |
 | `IntZero` | прочитан `0` — первая цифра числа |
 | `IntPart` | прочитана `1..9` — первая цифра числа, читаем целую часть |
 | `Dot` | прочитана `.`, ждём первую дробную цифру |
@@ -83,7 +87,7 @@ Q = { `Start`, `IntZero`, `IntNonZero`, `IntPart`, `AfterDot`, `FracPart` }
 
 | Вход | Состояние при ошибке | Сообщение и позиция |
 |---|---|---|
-| `.` | `Start` | `Error at pos 1: invalid character` |
+| `.` | `Start` | `Error at pos 1: missing integer part` |
 | `.1` | `Start` | `Error at pos 1: missing integer part` |
 | `1.` | `Dot` | `Error at pos 2: missing fractional part` |
 | `1..2` | `Dot` | `Error at pos 2: missing fractional part` |
