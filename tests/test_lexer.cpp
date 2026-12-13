@@ -16,6 +16,8 @@ namespace {
     const OperatorToken* as_operator(const Token* t) { return dynamic_cast<const OperatorToken*>(t); }
     const LParenToken* as_lparen(const Token* t) { return dynamic_cast<const LParenToken*>(t); }
     const RParenToken* as_rparen(const Token* t) { return dynamic_cast<const RParenToken*>(t); }
+    const ConstantToken* as_constant(const Token* t) { return dynamic_cast<const ConstantToken*>(t); }
+    const CommaToken* as_comma(const Token* t) { return dynamic_cast<const CommaToken*>(t); }
 
     void expect_number(const Token* t, std::size_t pos, double value) {
         const auto* n = as_number(t);
@@ -41,6 +43,19 @@ namespace {
         const auto* rp = as_rparen(t);
         ASSERT_NE(rp, nullptr);
         EXPECT_EQ(rp->position(), pos);
+    }
+
+    void expect_constant(const Token* t, std::size_t pos, const std::string& name) {
+        const auto* c = as_constant(t);
+        ASSERT_NE(c, nullptr);
+        EXPECT_EQ(c->position(), pos);
+        EXPECT_EQ(c->name(), name);
+    }
+
+    void expect_comma(const Token* t, std::size_t pos) {
+        const auto* c = as_comma(t);
+        ASSERT_NE(c, nullptr);
+        EXPECT_EQ(c->position(), pos);
     }
 
     void expect_lex_error(std::string_view input, std::size_t position, const std::string& substr) {
@@ -200,6 +215,95 @@ TEST(LexerTest, PositionsWithLeadingSpaces) {
     expect_rparen(tokens[4].get(), 13);
 }
 
+TEST(LexerTest, SingleConstant) {
+    auto tokens = Lexer::tokenize("pi");
+    ASSERT_EQ(tokens.size(), 1u);
+    expect_constant(tokens[0].get(), 0, "pi");
+}
+
+TEST(LexerTest, ConstantWithDigits) {
+    auto tokens = Lexer::tokenize("Hi2");
+    ASSERT_EQ(tokens.size(), 1u);
+    expect_constant(tokens[0].get(), 0, "Hi2");
+}
+
+TEST(LexerTest, ConstantInArithmetic) {
+    auto tokens = Lexer::tokenize("2*pi");
+    ASSERT_EQ(tokens.size(), 3u);
+    expect_number(tokens[0].get(), 0, 2.0);
+    expect_operator(tokens[1].get(), 1, "*");
+    expect_constant(tokens[2].get(), 2, "pi");
+}
+
+TEST(LexerTest, TwoConstantsAroundOperator) {
+    auto tokens = Lexer::tokenize("pi+e");
+    ASSERT_EQ(tokens.size(), 3u);
+    expect_constant(tokens[0].get(), 0, "pi");
+    expect_operator(tokens[1].get(), 2, "+");
+    expect_constant(tokens[2].get(), 3, "e");
+}
+
+TEST(LexerTest, FunctionAfterOperator) {
+    auto tokens = Lexer::tokenize("2+sin(0)");
+    ASSERT_EQ(tokens.size(), 6u);
+    expect_number(tokens[0].get(), 0, 2.0);
+    expect_operator(tokens[1].get(), 1, "+");
+    expect_operator(tokens[2].get(), 2, "sin");
+    expect_lparen(tokens[3].get(), 5);
+    expect_number(tokens[4].get(), 6, 0.0);
+    expect_rparen(tokens[5].get(), 7);
+}
+
+TEST(LexerTest, FunctionWithMultipleArgs) {
+    auto tokens = Lexer::tokenize("max(1,2)");
+    ASSERT_EQ(tokens.size(), 6u);
+    expect_operator(tokens[0].get(), 0, "max");
+    expect_lparen(tokens[1].get(), 3);
+    expect_number(tokens[2].get(), 4, 1.0);
+    expect_comma(tokens[3].get(), 5);
+    expect_number(tokens[4].get(), 6, 2.0);
+    expect_rparen(tokens[5].get(), 7);
+}
+
+TEST(LexerTest, FunctionWithConstantArgs) {
+    auto tokens = Lexer::tokenize("pow(pi,e)");
+    ASSERT_EQ(tokens.size(), 6u);
+    expect_operator(tokens[0].get(), 0, "pow");
+    expect_lparen(tokens[1].get(), 3);
+    expect_constant(tokens[2].get(), 4, "pi");
+    expect_comma(tokens[3].get(), 6);
+    expect_constant(tokens[4].get(), 7, "e");
+    expect_rparen(tokens[5].get(), 8);
+}
+
+TEST(LexerTest, LeftShift) {
+    auto tokens = Lexer::tokenize("a<<b");
+    ASSERT_EQ(tokens.size(), 3u);
+    expect_constant(tokens[0].get(), 0, "a");
+    expect_operator(tokens[1].get(), 1, "<<");
+    expect_constant(tokens[2].get(), 3, "b");
+}
+
+TEST(LexerTest, RightShift) {
+    auto tokens = Lexer::tokenize("a>>b");
+    ASSERT_EQ(tokens.size(), 3u);
+    expect_constant(tokens[0].get(), 0, "a");
+    expect_operator(tokens[1].get(), 1, ">>");
+    expect_constant(tokens[2].get(), 3, "b");
+}
+
+TEST(LexerTest, MixedBitwise) {
+    auto tokens = Lexer::tokenize("a&b|c^d");
+    ASSERT_EQ(tokens.size(), 7u);
+    expect_constant(tokens[0].get(), 0, "a");
+    expect_operator(tokens[1].get(), 1, "&");
+    expect_constant(tokens[2].get(), 2, "b");
+    expect_operator(tokens[3].get(), 3, "|");
+    expect_constant(tokens[4].get(), 4, "c");
+    expect_operator(tokens[5].get(), 5, "^");
+    expect_constant(tokens[6].get(), 6, "d");
+}
+
 struct LexerErrorCase {
     std::string name;
     std::string input;
@@ -239,9 +343,9 @@ INSTANTIATE_TEST_SUITE_P(
         LexerErrorCase{ "LeadingZero1",        "01",        0, "leading zero." },
         LexerErrorCase{ "LeadingZeroN",        "00123",     0, "leading zero." },
         LexerErrorCase{ "Dollar",              "2 + $ 3",   4, "invalid character." },
-        LexerErrorCase{ "LetterAtStart",       "a",         0, "invalid character." },
-        LexerErrorCase{ "LetterAfterOp",       "2+a",       2, "invalid character." },
-        LexerErrorCase{ "LeadingZeroFraction", "00.5",      0, "leading zero." }
+        LexerErrorCase{ "LeadingZeroFraction", "00.5",      0, "leading zero." },
+        LexerErrorCase{ "GreaterThanInExpr",   "a > b",     2, "Invalid operator '>'" },
+        LexerErrorCase{ "LessThanBeforeDigit", "2 < 3",     2, "Invalid operator '<'" }
     ),
     [](const ::testing::TestParamInfo<LexerErrorCase>& info) {
         return info.param.name;
