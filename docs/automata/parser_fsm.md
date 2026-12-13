@@ -42,7 +42,7 @@ Q = { `ExprStart`, `Operand`, `Operator` }
 | 1 | `ExprStart` | `Number` | `*` | возврат токена `Number` | `Operand` |
 | 2 | `ExprStart` | `Op("+")` | `*` | возврат токена `ResolvedOp("+", unary, arity=1)` | `Operator` |
 | 3 | `ExprStart` | `Op("-")` | `*` | возврат токена `ResolvedOp("-", unary, arity=1)` | `Operator` |
-| 4 | `ExprStart` | `Op("*")` / `Op("/")` | `*` | **ParseError** «insufficient operands for operator» | — |
+| 4 | `ExprStart` | `Op("*")` / `Op("/")` | `*` | **ParseError** «operator \<op\> doesn't support 1 operand(s)» | — |
 | 5 | `ExprStart` | `LParen` | `*` | push `(`, возврат токена `LParen` | `ExprStart` |
 | 6 | `ExprStart` | `RParen` | `$` | **ParseError** «missing opening parenthesis» | — |
 | 7 | `ExprStart` | `RParen` | `(` | **ParseError** «empty expression inside parentheses» | — |
