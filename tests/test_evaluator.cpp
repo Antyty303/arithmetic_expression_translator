@@ -8,6 +8,7 @@
 #include "operator_registry.h"
 #include "token.h"
 
+#include <cmath> 
 #include <cstddef>
 #include <exception>
 #include <memory>
@@ -82,7 +83,35 @@ namespace {
             EvalCase{ "FracAdd",       "1.5+2.5",   4.0 },
             EvalCase{ "FracMul",       "0.5*0.5",   0.25 },
             EvalCase{ "FracHalf",      "1/2",       0.5 },
-            EvalCase{ "FracPrecision", "0.1+0.2",   0.3 }
+            EvalCase{ "FracPrecision", "0.1+0.2",   0.3 },
+
+            EvalCase{ "ConstantE",           "e",           2.7182818284590451 },
+            EvalCase{ "TwoConstants",        "pi + e",      3.1415926535897932 + 2.7182818284590451 },
+            EvalCase{ "ConstantExpression",  "pi/2",        3.1415926535897932 / 2.0 },
+
+            EvalCase{ "FuncSinZero",         "sin(0)",      std::sin(0.0) },
+            EvalCase{ "FuncCosZero",         "cos(0)",      std::cos(0.0) },
+            EvalCase{ "FuncSqrt",            "sqrt(8)",     std::sqrt(8.0) },
+            EvalCase{ "FuncPow",             "pow(2, 3)",   std::pow(2.0, 3.0) },
+            EvalCase{ "FuncMax",             "max(5, 2)",   5.0 },
+            EvalCase{ "FuncMin",             "min(5, 2)",   2.0 },
+
+            EvalCase{ "FuncNested",          "sin(cos(0.1))", std::sin(std::cos(0.1)) },
+            EvalCase{ "FuncComplexArg",      "pow(2+1, 2)", std::pow(3.0, 2.0) },
+
+            EvalCase{ "PowerZero",           "5**0",        1.0 },
+            EvalCase{ "PowerFraction",       "4**0.5",      2.0 },
+            EvalCase{ "PowerRightAssoc",     "2**3**2",     512.0 },
+            EvalCase{ "PowerWithUnary",      "2**(-2)",     0.25 },
+
+            EvalCase{ "BitwiseNot",          "~5",          static_cast<double>(~5LL) },
+            EvalCase{ "BitwiseAnd",          "5 & 3",       1.0 },
+            EvalCase{ "BitwiseOr",           "5 | 3",       7.0 },
+            EvalCase{ "BitwiseXor",          "5 ^ 3",       6.0 },
+            EvalCase{ "ShiftLeft",           "1 << 3",      8.0 },
+            EvalCase{ "ShiftRight",          "8 >> 2",      2.0 },
+            EvalCase{ "BitwiseMixed",        "1 | 2 & 3",   3.0 },
+            EvalCase{ "BitwiseWithMath",     "10 - (2 << 1)", 6.0 }
         ),
         [](const ::testing::TestParamInfo<EvalCase>& info) {
             return info.param.name;
@@ -132,7 +161,8 @@ namespace {
             EvalErrorCase{ "DivZeroExpr",       "1/(2-2)",       1, "division by zero." },
             EvalErrorCase{ "DivZeroExprLong",   "5/(3-2-1)",     1, "division by zero." },
             EvalErrorCase{ "DivZeroAfterAdd",   "1+2/(1-1)",     3, "division by zero." },
-            EvalErrorCase{ "DivZeroChainFirst", "10/0/2",        2, "division by zero." }
+            EvalErrorCase{ "DivZeroChainFirst", "10/0/2",        2, "division by zero." },
+            EvalErrorCase{ "DivZeroInFunc",  "max(1/0, 2)",    5, "division by zero." }
         ),
         [](const ::testing::TestParamInfo<EvalErrorCase>& info) {
             return info.param.name;
