@@ -28,13 +28,17 @@ namespace {
         std::string result;
         for (const auto& t : postfix) {
             if (!result.empty()) result += ' ';
-            if (const auto* n = dynamic_cast<const NumberToken*>(t.get())) {
+            if (const auto* c = dynamic_cast<const ResolvedConstantToken*>(t.get())) {
+                result += c->name();
+            }
+            else if (const auto* n = dynamic_cast<const NumberToken*>(t.get())) {
                 result += format_number(n->value());
             }
             else if (const auto* op = dynamic_cast<const ResolvedOperatorToken*>(t.get())) {
                 if (op->concrete_arity() == 1) {
                     if (op->name() == "-")      result += "neg";
                     else if (op->name() == "+") result += "pos";
+                    else if (op->name() == "~") result += "~";
                     else                        result += op->name() + "_u";
                 }
                 else {
@@ -140,7 +144,29 @@ INSTANTIATE_TEST_SUITE_P(
         RpnCase{ "FractionMul",          "0.5*0.5",      "0.5 0.5 *" },
 
         RpnCase{ "Empty",                "",             "" },
-        RpnCase{ "SpacesOnly",           "   ",          "" }
+        RpnCase{ "SpacesOnly",           "   ",          "" },
+
+        RpnCase{ "SingleConstant",       "pi",             "pi" },
+        RpnCase{ "ConstantInMath",       "2*pi",           "2 pi *" },
+        RpnCase{ "TwoConstants",         "pi + e",         "pi e +" },
+        RpnCase{ "ConstantExpression",   "pi*2 + e/3",     "pi 2 * e 3 / +" },
+
+        RpnCase{ "FunctionUnary",        "sin(0)",         "0 sin_u" },
+        RpnCase{ "FunctionBinary",       "max(1, 2)",      "1 2 max" },
+        RpnCase{ "FunctionNested",       "sin(cos(0))",    "0 cos_u sin_u" },
+        RpnCase{ "FunctionWithMath",     "sin(pi/2)",      "pi 2 / sin_u" },
+        RpnCase{ "FunctionInExpr",       "pow(2, 3) + 1",  "2 3 pow 1 +" },
+        RpnCase{ "FunctionWithOpArg",    "max(1+2, 3*4)",  "1 2 + 3 4 * max" },
+        RpnCase{ "FunctionChained",      "sin(0) * cos(0)","0 sin_u 0 cos_u *" },
+
+        RpnCase{ "PowerOp",              "2**3",           "2 3 **" },
+        RpnCase{ "BitwiseNot",           "~5",             "5 ~" },
+        RpnCase{ "BitwiseAnd",           "1 & 2",          "1 2 &" },
+        RpnCase{ "BitwiseOr",            "1 | 2",          "1 2 |" },
+        RpnCase{ "BitwiseXor",           "1 ^ 2",          "1 2 ^" },
+        RpnCase{ "LeftShift",            "1 << 8",         "1 8 <<" },
+        RpnCase{ "RightShift",           "8 >> 1",         "8 1 >>" },
+        RpnCase{ "MixedBitwise",         "1 & 2 | 3",      "1 2 & 3 |" }
     ),
     [](const ::testing::TestParamInfo<RpnCase>& info) {
         return info.param.name;
@@ -182,7 +208,7 @@ TEST(PostfixConverter, PreservesUnaryArity) {
         Parser::parse(Lexer::tokenize("-2")));
     ASSERT_EQ(postfix.size(), 2u);
 
-    expect_op(postfix[1].get(), "-", 1, 0, 3);
+    expect_op(postfix[1].get(), "-", 1, 0, 4);
 }
 
 TEST(PostfixConverter, DoesNotModifyInput) {
@@ -216,4 +242,30 @@ TEST(PostfixConverter, DeepEqualsToSimpleExample) {
     EXPECT_EQ(left->value(), 2.0);
     EXPECT_EQ(right->value(), 3.0);
     EXPECT_EQ(op->name(), "-");
+}
+
+TEST(PostfixConverter, DropsCommasFromOutput) {
+    auto tokens = Lexer::tokenize("max(1, 2, 3)");
+    auto resolved = Parser::parse(tokens);
+    auto postfix = PostfixConverter::convert(resolved);
+
+    // max(1, 2, 3) -> [Num(1), Num(2), Num(3), ResOp("max", 3)]
+    ASSERT_EQ(postfix.size(), 4u);
+
+    for (const auto& t : postfix) {
+        EXPECT_EQ(dynamic_cast<const CommaToken*>(t.get()), nullptr)
+            << "CommaToken should not appear in postfix output";
+    }
+}
+
+TEST(PostfixConverter, CommaPopsOperatorsInsideArgs) {
+    auto postfix = PostfixConverter::convert(
+        Parser::parse(Lexer::tokenize("max(1+2, 3)")));
+
+    ASSERT_EQ(postfix.size(), 5u);
+    expect_number(postfix[0].get(), 4u, 1.0);
+    expect_number(postfix[1].get(), 6u, 2.0);
+    expect_op(postfix[2].get(), "+", 2u, 5u, 1);
+    expect_number(postfix[3].get(), 9u, 3.0);
+    expect_op(postfix[4].get(), "max", 2u, 0u, 5);
 }
