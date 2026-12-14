@@ -117,7 +117,7 @@ namespace translator {
 					state = LexState::Start; i++;
 				}
 				else {
-					throw LexError(token_start, "Invalid operator '<' (expected '<<').");
+					throw LexError(token_start, "invalid operator '<' (expected '<<').");
 				}
 				break;
 
@@ -127,7 +127,7 @@ namespace translator {
 					state = LexState::Start; i++;
 				}
 				else {
-					throw LexError(token_start, "Invalid operator '>' (expected '>>').");
+					throw LexError(token_start, "invalid operator '>' (expected '>>').");
 				}
 				break;
 
