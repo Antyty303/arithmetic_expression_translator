@@ -15,7 +15,7 @@
 
 ## Состояния
 
-Q = { `Start`, `Less`, `Greater`, `Star`, `WordPart`, `IntZero`, `IntPart`, `IntPart`, `Dot`, `FracPart` }
+Q = { `Start`, `Less`, `Greater`, `Star`, `WordPart`, `IntZero`, `IntPart`, `Dot`, `FracPart` }
 
 | Состояние | Смысл |
 |---|---|
