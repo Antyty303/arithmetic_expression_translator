@@ -8,6 +8,13 @@
 
 namespace translator {
 
+	namespace {
+		double return_if_finite(double val, size_t position, const std::string& err_msg) {
+			if (!std::isfinite(val)) throw EvalError(position, err_msg);
+			return val;
+		}
+	}
+
 	const OperatorRegistry& OperatorRegistry::instance() {
 		static OperatorRegistry reg;
 		return reg;
@@ -17,7 +24,8 @@ namespace translator {
 		profiles_ = {
 			// Функции (приоритет 5)
 			{ "sqrt", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] < 0.0) throw EvalError(position, "sqrt: argument must be non-negative.");
 					return std::sqrt(args[0]);
 				}
 			},
@@ -32,17 +40,19 @@ namespace translator {
 				}
 			},
 			{ "tan", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
-					return std::tan(args[0]);
+				[](const my::vector<double>& args, std::size_t position) {
+					return return_if_finite(std::tan(args[0]), position, "tan: result is not finite.");
 				}
 			},
 			{ "arcsin", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] < -1.0 || args[0] > 1.0) throw EvalError(position, "arcsin: argument must be in [-1, 1].");
 					return std::asin(args[0]);
 				}
 			},
 			{ "arccos", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] < -1.0 || args[0] > 1.0) throw EvalError(position, "arccos: argument must be in [-1, 1].");
 					return std::acos(args[0]);
 				}
 			},
@@ -52,22 +62,25 @@ namespace translator {
 				}
 			},
 			{ "exp", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
-					return std::exp(args[0]);
+				[](const my::vector<double>& args, std::size_t position) {
+					return return_if_finite(std::exp(args[0]), position, "exp: result is not finite.");
 				}
 			},
 			{ "log", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] <= 0.0) throw EvalError(position, "log: argument must be positive.");
 					return std::log(args[0]);
 				}
 			},
 			{ "log2", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] <= 0.0) throw EvalError(position, "log2: argument must be positive.");
 					return std::log2(args[0]);
 				}
 			},
 			{ "log10", 1, 1, 5, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] <= 0.0) throw EvalError(position, "log10: argument must be positive.");
 					return std::log10(args[0]);
 				}
 			},
@@ -127,38 +140,42 @@ namespace translator {
 
 			// Степень (приоритет 3)
 			{ "pow", 2, 2, 3, Associativity::Right,
-				[](const my::vector<double>& args, std::size_t) {
-					return std::pow(args[0], args[1]);
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] == 0.0 && args[1] < 0.0) throw EvalError(position, "pow: zero raised to a negative power.");
+					if (args[0] < 0.0 && std::trunc(args[1]) != args[1]) throw EvalError(position, "pow: negative base with non-integer exponent.");
+					return return_if_finite(std::pow(args[0], args[1]), position, "pow: result is not finite.");
 				}
 			},
 			{ "**", 2, 2, 3, Associativity::Right,
-				[](const my::vector<double>& args, std::size_t) {
-					return std::pow(args[0], args[1]);
+				[](const my::vector<double>& args, std::size_t position) {
+					if (args[0] == 0.0 && args[1] < 0.0) throw EvalError(position, "**: zero raised to a negative power.");
+					if (args[0] < 0.0 && std::trunc(args[1]) != args[1]) throw EvalError(position, "**: negative base with non-integer exponent.");
+					return return_if_finite(std::pow(args[0], args[1]), position, "**: result is not finite.");
 				}
 			},
 
 			// Бинарные (приоритет 2)
 			{ "*", 2, 2, 2, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
-					return args[0] * args[1];
+				[](const my::vector<double>& args, std::size_t position) {
+					return return_if_finite(args[0] * args[1], position, "*: result is not finite.");
 				}
 			},
 			{ "/", 2, 2, 2, Associativity::Left,
 				[](const my::vector<double>& args, std::size_t position) {
-				if (args[1] == 0.0) throw EvalError(position, "division by zero.");
-					return args[0] / args[1];
+					if (args[1] == 0.0) throw EvalError(position, "division by zero.");
+					return return_if_finite(args[0] / args[1], position, "/: result is not finite.");
 				}
 			},
 
 			// Бинарные (приоритет 1)
 			{ "+", 2, 2, 1, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
-					return args[0] + args[1];
+				[](const my::vector<double>& args, std::size_t position) {
+					return return_if_finite(args[0] + args[1], position, "+: result is not finite.");
 				}
 			},
 			{ "-", 2, 2, 1, Associativity::Left,
-				[](const my::vector<double>& args, std::size_t) {
-					return args[0] - args[1];
+				[](const my::vector<double>& args, std::size_t position) {
+					return return_if_finite(args[0] - args[1], position, "-: result is not finite.");
 				}
 			},
 
